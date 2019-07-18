@@ -1,4 +1,6 @@
-In `listener/config/settings.py` (at the bottom), there is a list of existing Events in a global constant ETH_EVENTS. For example, 
+## Python Event Listener (django-eth-events)
+
+In `event_listener/config/settings.py` (at the bottom), there is a list of existing Events in a global constant ETH_EVENTS. For example, 
 
 ```python
 {
@@ -47,3 +49,31 @@ class SnappInitializationReceiver(GenericEventReceiver):
 ``` 
 
 From here, one will want to include some kind of database interaction (usually adding and removing based on whether we are in real_save or real_rollback respectively). This us usually done in event_pusher.py
+
+## Rust Event Listener (The Graph)
+
+In `listener/subgraph_definition/dfusion` add an entry with the event signature in the `eventHandlers` list.
+
+E.g.:
+
+```yaml
+specVersion: 0.0.1
+...
+dataSources:
+  - kind: ethereum/contract
+      ...
+      eventHandlers:
+        - ...
+        - event: MyEvent(uint256)
+          handler: rust
+```
+
+The `handler` value should be `rust` to signal that native rust code is handling this event. This is assuming that the event is emitted from the same contract address as the other events in the list. If this is not the case, create a new `DataSource` entry below the existing one with the appropriate contract address (copying the values of other fields except `eventHandlers`).
+
+Then, create an implementation of the `EventHandler` trait in `listener/src/event_handler/my_event_handler.rs`. The trait consists of a single function which given the event, block and tx data should return a list of EntityOperations (operations to the underlying database).
+
+*TODO continue with example once we have first implementation committed*
+
+Finally register your EventHandler inside the `RustHostRuntime` component. Inside the new function, add the following line:
+
+*TODO continue with example once we have first implementation committed*
