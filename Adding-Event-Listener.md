@@ -70,10 +70,49 @@ dataSources:
 
 The `handler` value should be `rust` to signal that native rust code is handling this event. This is assuming that the event is emitted from the same contract address as the other events in the list. If this is not the case, create a new `DataSource` entry below the existing one with the appropriate contract address (copying the values of other fields except `eventHandlers`).
 
-Then, create an implementation of the `EventHandler` trait in `listener/src/event_handler/my_event_handler.rs`. The trait consists of a single function which given the event, block and tx data should return a list of EntityOperations (operations to the underlying database).
+Then, create an implementation of the `EventHandler` trait in `listener/src/event_handler/my_event_handler.rs`. The trait consists of a single function which given the event, block and tx data should return a list of EntityOperations (operations to the underlying database). 
 
-*TODO continue with example once we have first implementation committed*
+Ideally this function should be as light-weight as possible and use most of the logic that is defined in the dfusion_core library which can be shared between the driver and the listener.
 
-Finally register your EventHandler inside the `RustHostRuntime` component. Inside the new function, add the following line:
+An example implementation for handling deposits is:
 
-*TODO continue with example once we have first implementation committed*
+```rust
+impl EventHandler for DepositHandler {
+    fn process_event(&self, logger: Logger, _block: Arc<EthereumBlock>, _transaction: Arc<Transaction>, log: Arc<Log>) -> Result<Vec<EntityOperation>, Error> {
+        let entity_id = util::entity_id_from_log(&log);
+        let flux = PendingFlux::from(log);
+        
+        info!(logger, "Processing Deposit {:?}", &flux);
+        
+        let mut entity: Entity = flux.into();
+        // We do not care about the ID inside the flux data model,
+        // so we have to set them later.
+        entity.set("id", &entity_id);
+        
+        Ok(vec![
+            EntityOperation::Set {
+                key: util::entity_key("Deposit", &entity_id),
+                data: entity
+            }
+        ])
+    }
+}
+```
+
+Finally register your EventHandler inside the `RustHostRuntime` component. Inside the `new()` function, add the following line:
+```rust
+impl RustRuntimeHost {
+    fn new() -> Self {
+        let mut handlers = HashMap::new();
+        ...
+        register_event(
+            &mut handlers,
+            "MyEvent(uint256)",
+            Box::new(MyEventHandler {})
+        );
+        ...
+    }
+}
+```
+
+An example PR that is introducing a new handler is https://github.com/gnosis/dex-services/pull/190
